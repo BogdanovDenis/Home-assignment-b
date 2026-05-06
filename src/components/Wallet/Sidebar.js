@@ -6,6 +6,8 @@ import useEmblaCarousel from 'embla-carousel-react';
 import Tooltip from '../Tooltip';
 
 import { logout } from '../../store/authSlice';
+import { useMetaMaskWallet } from '../../context/MetaMaskWalletContext';
+import { getMetaMaskChainLabel } from '../../hooks/useMetaMaskConnection';
 
 // Icons / Images
 import YooTribeLogo from '../../assets/img/logo-yootribe.png';
@@ -28,6 +30,8 @@ const WalletSidebar = (props) => {
 
   const { currentTab, setCurrentTab, isNavigation, setIsNavigation } = props;
   const adRef = useRef(null);
+
+  const { walletState } = useMetaMaskWallet();
 
   const [openMenu, setOpenMenu] = useState(false);
 
@@ -66,6 +70,13 @@ const WalletSidebar = (props) => {
       block: 'start'
     });
   };
+  const hasConnectedWallet = walletState.connected && Boolean(walletState.account);
+  const walletDisplayName = hasConnectedWallet ? 'MetaMask wallet' : `${userData?.first_name || 'Test'} wallet`;
+  const walletDisplayAddress = hasConnectedWallet ? walletState.account : '';
+  const connectedNetwork = hasConnectedWallet ? getMetaMaskChainLabel(walletState.chainId) : '';
+  const shortWalletAddress = walletDisplayAddress
+    ? `${walletDisplayAddress.substring(0, 9)}...${walletDisplayAddress.slice(-5)}`
+    : 'Not connected';
 
   return (
     <div className={'wallet-sidebar-wrapper'}>
@@ -90,6 +101,11 @@ const WalletSidebar = (props) => {
           className={currentTab === 'market' ? 'active' : ''}>
           Market
         </button>
+        <button
+          onClick={() => handleTabs('create')}
+          className={currentTab === 'create' && !isNavigation ? 'active' : ''}>
+          Select wallet
+        </button>
       </div>
       <div className={'content-wrapper'}>
         <div className={'wallet-content'}>
@@ -98,11 +114,11 @@ const WalletSidebar = (props) => {
               <img src={YooTribeLogo} alt={'company'} />
             </div>
             <div className={'notifications-menu'}>
-              <button>
+              <button type="button">
                 <img src={BellIcon} alt={'tokens'} />
                 <span>2</span>
               </button>
-              <button className={'menu-opener'} onClick={() => setOpenMenu((prev) => !prev)}>
+              <button type="button" className={'menu-opener'} onClick={() => setOpenMenu((prev) => !prev)}>
                 {!openMenu ? <img src={BurgerMenuIcon} alt={'tokens'} /> : <XIcon />}
               </button>
             </div>
@@ -113,28 +129,26 @@ const WalletSidebar = (props) => {
                 <img className={'user-avatar'} src={`/uploads/${userData?.image}`} alt={'wallet'} />
               )}
               {!userData?.image && <div className={'add-avatar'}></div>}
-              <h3>{userData?.first_name} wallet</h3>
+              <h3>{walletDisplayName}</h3>
               <div className={'wallet-address'}>
-                <Tooltip text={userData?.wallet_address}>
+                <Tooltip text={walletDisplayAddress || 'No wallet connected'}>
                   <button
                     onClick={() => {
-                      navigator.clipboard.writeText(userData.wallet_address);
+                      if (!walletDisplayAddress) {
+                        return;
+                      }
+                      navigator.clipboard.writeText(walletDisplayAddress);
                       handleToast(
-                        `${
-                          userData?.wallet_address?.substring(0, 9) +
-                          '...' +
-                          userData?.wallet_address?.slice(-5)
-                        } copied to clipboard`,
+                        `${shortWalletAddress} copied to clipboard`,
                         'success'
                       );
                     }}>
-                    {userData?.wallet_address?.substring(0, 9) +
-                      '...' +
-                      userData?.wallet_address?.slice(-5)}
+                    {shortWalletAddress}
                     <CopyIcon />
                   </button>
                 </Tooltip>
               </div>
+              {connectedNetwork && <p className={'wallet-network'}>Network: {connectedNetwork}</p>}
               <div className={'wallet-actions-wrapper'}>
                 <button>
                   <img src={TokensIcon} alt={'tokens'} />

@@ -1,4 +1,5 @@
 const { Token } = require("../models");
+const { fetchNftAnalytics } = require("../services/nftAnalyticsService");
 
 module.exports = {
   list(req, res) {
@@ -50,5 +51,21 @@ module.exports = {
           error: error,
         })
       );
+  },
+
+  async nftAnalytics(req, res) {
+    try {
+      const analytics = await fetchNftAnalytics();
+
+      return res.status(200).json({
+        error: false,
+        data: analytics,
+      });
+    } catch (error) {
+      return res.status(500).json({
+        error: true,
+        message: error?.message || "Failed to fetch NFT analytics.",
+      });
+    }
   },
 };

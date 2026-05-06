@@ -1,29 +1,28 @@
-import React, { useEffect, useCallback, useState } from 'react';
+import React, { useEffect, useCallback, useContext, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { getInitialNft } from '../../store/nftSlice';
 import { getInitialCampaigns } from '../../store/campaignSlice';
+import { ToastContext } from '../../context/ToastContext';
 
 // Compionents
 import WalletSidebar from '../../components/Wallet/Sidebar';
-import SingleNFT from '../../components/Wallet/SingleNFT';
-import SingleCampaign from '../../components/Wallet/SingleCampaign';
 import UserAccount from '../../components/Wallet/UserAccount';
 import UserPassword from '../../components/Wallet/Password';
+import WalletNftsTab from '../../components/Wallet/WalletNftsTab';
+import WalletCampaignsTab from '../../components/Wallet/WalletCampaignsTab';
+import WalletFriendsTab from '../../components/Wallet/WalletFriendsTab';
 // HELPER
 import { useCurrentEthPrice } from '../../hooks/GetEthPrice';
 
-// Icons
-import YooTribeIcon from '../../assets/img/yootribe-wallet-figure.png';
-import MetaMaskLogo from '../../assets/img/metamask-logo.png';
-import SearchIcon from '../../assets/img/SEARCH.png';
-import { WalletConnectIcon, XIconLight } from '../../assets/icons';
 import ExportWallet from '../../components/Wallet/ExportWallet';
-import ChatComponent from '../../components/ChatComponents/Chat';
 import { Loading } from '../../components/Wallet/Loading';
 import { useLocation } from 'react-router-dom';
+import { MetaMaskWalletProvider, useMetaMaskWallet } from '../../context/MetaMaskWalletContext';
+import WalletSelector from '../../components/Wallet/WalletSelector';
 
-const WalletPage = () => {
+const WalletPageContent = () => {
   const dispatch = useDispatch();
+  const { handleToast } = useContext(ToastContext);
   const { state } = useLocation();
 
   // Reducers
@@ -40,6 +39,20 @@ const WalletPage = () => {
   const [searchInput, setSearchInput] = useState('');
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = React.useState(0.7);
+  const { walletState, isConnecting, connectMetaMask, disconnectMetaMask, dismissWalletNotification } =
+    useMetaMaskWallet();
+
+  useEffect(() => {
+    if (currentTab !== 'create' || isNavigation !== '') {
+      dismissWalletNotification();
+    }
+  }, [currentTab, isNavigation, dismissWalletNotification]);
+
+  useEffect(() => {
+    if (walletState.error) {
+      handleToast(walletState.error, 'error');
+    }
+  }, [walletState, handleToast]);
 
   React.useEffect(() => {
     const loadingInterval = setInterval(() => {
@@ -68,6 +81,17 @@ const WalletPage = () => {
     [activeSearch, searchInput, dispatch]
   );
 
+  const handleSearchReset = useCallback(() => {
+    dispatch(getInitialCampaigns({}));
+    setSearchInput('');
+    setSearched(false);
+  }, [dispatch]);
+
+  const handleSearchSubmit = useCallback(() => {
+    dispatch(getInitialCampaigns({ name: searchInput }));
+    setSearched(true);
+  }, [dispatch, searchInput]);
+
   useEffect(() => {
     window.addEventListener('keydown', handleSearchEnter);
     return () => {
@@ -78,138 +102,40 @@ const WalletPage = () => {
   return (
     <main className="main">
       <div className="main-wapr">
-        {currentTab === 'create' && isNavigation === '' && (
-          <div className="wallet-select-wrapper">
-            <div className={'wallet-select-inner'}>
-              <h2>Select a wallet</h2>
-              <p>Select a wallet in order to aquire your NFT</p>
-              <div className={'selector-wrapper'}>
-                <div className={'single-select'}>
-                  {/* <p className={'popular-tag'}>
-                        Most popular
-                      </p> */}
-                  <div className={'select-content'}>
-                    <img src={YooTribeIcon} alt={'yootribe-figure'} />
-                    <h3>Welcome to Yootribe wallet</h3>
-                    <p>
-                      Enter a world of collaborative journey having access to all the all upcoming perks and privileges
-                      !
-                    </p>
-                    <button>Click here</button>
-                  </div>
-                </div>
-                <div className={'single-select'}>
-                  <div className={'select-content'}>
-                    <WalletConnectIcon />
-                  </div>
-                </div>
-                <div className={'single-select'}>
-                  <div className={'select-content'}>
-                    <img src={MetaMaskLogo} alt={'metamask-wallet'} />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-        <div className={'wallet-dash-wrapper'}>
+                <div className={'wallet-dash-wrapper'}>
           <div className="wallet-tabs-content">
             <Loading loading={loading} token={userData?.wallet_address} />
 
             {loading * 1 <= 0 && (
               <>
+                {currentTab === 'create' && isNavigation === '' && (
+                  <WalletSelector
+                    walletState={walletState}
+                    isConnecting={isConnecting}
+                    connectMetaMask={connectMetaMask}
+                    disconnectMetaMask={disconnectMetaMask}
+                    dismissWalletNotification={dismissWalletNotification}
+                  />
+                )}
                 {currentTab === 'nfts' && isNavigation === '' && (
-                  <div className={'wallet-campaigns'}>
-                    <div className={'campaigns-search'}>
-                      <div className={'campaign-number'}>
-                        <p>
-                          You have <span>{nfts.length}</span> nft(s) in your <span>wallet</span>
-                        </p>
-                      </div>
-                    </div>
-                    {nfts.length > 0 &&
-                      nfts.map((item) => (
-                        <SingleNFT
-                          campaigns={campaigns}
-                          key={item._id}
-                          nft={item}
-                        />
-                      ))}
-                    {state?.firstLogin ? (
-                      <div className={'no-content-notice'}>Thank you for creating your Yootribe wallet!</div>
-                    ) : (
-                      nfts.length === 0 && (
-                        <div className={'no-content-notice'}>You currently do not have and NFTS listed.</div>
-                      )
-                    )}
-                  </div>
+                  <WalletNftsTab nfts={nfts} campaigns={campaigns} firstLogin={state?.firstLogin} />
                 )}
                 {currentTab === 'campaigns' && isNavigation === '' && (
-                  <div className={'wallet-campaigns campaigns-tab'}>
-                    <div className={'campaigns-search'}>
-                      <div className={'campaign-number'}>
-                        <p>
-                          You have <span>{campaigns.length}</span> campaign(s) in your{' '}
-                          <span>{searched ? 'search' : 'whitelist'}</span>
-                        </p>
-                      </div>
-                      <div className={'search-bar'}>
-                        <span>{searched ? searchInput : 'Search other great campaigns'}</span>
-                        <button onClick={() => setActiveSearch((prev) => !prev)} type={'button'}>
-                          <img src={SearchIcon} alt={'search'} />
-                        </button>
-                      </div>
-                    </div>
-                    <div className={`campaign-main-search ${activeSearch ? 'active' : ''}`}>
-                      <div className={'input-wrapper'}>
-                        <div className={'clear-input'}>
-                          <input
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            value={searchInput}
-                            type={'text'}
-                            placeholder={`Press enter key using 'Press Key' keyword`}
-                          />
-                          {searchInput !== '' && (
-                            <button
-                              onClick={() => {
-                                dispatch(getInitialCampaigns({}));
-                                setSearchInput('');
-                                setSearched(false);
-                              }}
-                            >
-                              <XIconLight />
-                            </button>
-                          )}
-                        </div>
-                        <button
-                          onClick={() => {
-                            dispatch(getInitialCampaigns({ name: searchInput }));
-                            setSearched(true);
-                          }}
-                          className={'action-button'}
-                        >
-                          Search
-                        </button>
-                      </div>
-                      <div onClick={() => setActiveSearch((prev) => !prev)} className={'close-icon'}>
-                        <XIconLight />
-                      </div>
-                    </div>
-                    {campaigns.length > 0 &&
-                      campaigns.map((item) => (
-                        <SingleCampaign nfts={nfts} currentETHPrice={currentETHPrice} key={item._id} campaign={item} />
-                      ))}
-                    {campaigns.length === 0 && (
-                      <div className={'no-content-notice'}>You currently do not have and Campaigns listed.</div>
-                    )}
-                  </div>
+                  <WalletCampaignsTab
+                    campaigns={campaigns}
+                    searched={searched}
+                    searchInput={searchInput}
+                    activeSearch={activeSearch}
+                    setActiveSearch={setActiveSearch}
+                    setSearchInput={setSearchInput}
+                    onResetSearch={handleSearchReset}
+                    onSearch={handleSearchSubmit}
+                    nfts={nfts}
+                    currentETHPrice={currentETHPrice}
+                  />
                 )}
                 {currentTab === 'friends' && isNavigation === '' && (
-                  <div className={'wallet-campaigns campaigns-tab'}>
-                    <div className={'wallet-friends-wrapper'}>
-                      <ChatComponent />
-                    </div>
-                  </div>
+                  <WalletFriendsTab />
                 )}
                 {isNavigation === 'account' && <UserAccount />}
                 {isNavigation === 'password' && <UserPassword />}
@@ -229,5 +155,11 @@ const WalletPage = () => {
     </main>
   );
 };
+
+const WalletPage = () => (
+  <MetaMaskWalletProvider>
+    <WalletPageContent />
+  </MetaMaskWalletProvider>
+);
 
 export default WalletPage;
